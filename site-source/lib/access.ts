@@ -7,7 +7,7 @@ export const ACCESS_HEADER = "x-emc-access";
 export const EDITOR_TOKEN_HEADER = "x-emc-editor-token";
 
 const designApiUrl = () => process.env.DESIGN_API_URL || "https://machi-design-api.machi-chen.workers.dev/api"; // DESIGN_API_URL 只在本機測試時用來指向假的後端
-const DEFAULT_ALLOWED_ORIGINS = ["https://emctaipeiart.github.io"];
+const DEFAULT_ALLOWED_ORIGINS = ["https://emc-art.com", "https://www.emc-art.com", "https://emctaipeiart.github.io"];
 const EDITOR_CACHE_MS = 5 * 60 * 1000;
 const editorTokenCache = new Map<string, { account: string; expiresAt: number }>();
 

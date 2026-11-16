@@ -8,6 +8,8 @@
   "r2BucketName": null,
   "designApiService": "machi-design-api",
   "allowedOrigins": [
+    "https://emc-art.com",
+    "https://www.emc-art.com",
     "https://emctaipeiart.github.io"
   ]
 }
