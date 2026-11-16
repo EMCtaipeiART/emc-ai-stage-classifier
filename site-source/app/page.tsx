@@ -2,7 +2,7 @@
 
 import { ChangeEvent, DragEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatTwd, formatUsd, PRICE_PER_MILLION } from "@/lib/pricing";
-import { Check, ChevronRight, Clipboard, ExternalLink, FileImage, History, LoaderCircle, RefreshCcw, RotateCcw, Sparkles, Upload, X } from "lucide-react";
+import { LockKeyhole, Check, ChevronRight, Clipboard, ExternalLink, FileImage, History, LoaderCircle, RefreshCcw, RotateCcw, Sparkles, Upload, X } from "lucide-react";
 
 type Result = { stage: "新製" | "再製" | "資訊不足"; confidence: number; reason: string; tasks: string[]; basis: string; missing: string[]; provider?: "gemini" | "openai"; model?: string; fallbackUsed?: boolean };
 type Usage = { input: number; cached?: number; output: number; total: number; costUsd?: number; provider?: "gemini" | "openai"; model?: string; fallbackUsed?: boolean };
@@ -42,7 +42,7 @@ function ResultDetails({ result }: { result: Result & { usage: Usage } }) {
   </>;
 }
 
-export default function Home() {
+function Classifier() {
   const [slidesUrl, setSlidesUrl] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -189,5 +189,38 @@ export default function Home() {
       </div>
     </section></div>}
     {rulesOpen && <div className="modal-backdrop" onMouseDown={() => setRulesOpen(false)}><section className="modal" onMouseDown={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setRulesOpen(false)}><X /></button><h2>案件階段判定規則</h2><p>判斷核心是實際設計工作與可否沿用完整版型，不只看關鍵字或是否提供官方素材。</p><div className="rule-grid"><article><h3>新製（符合任一項）</h3><ul><li>從零建立視覺或版型</li><li>新 Campaign／新 KV／新風格</li><li>素材（影片、產品圖、Logo）僅供內容使用，仍需重新設計</li><li>在素材上新增標題、價格、CTA、徽章等資訊或圖示</li><li>不同版型比例造成構圖、背景、標題、價格或 CTA 必須重排</li></ul></article><article><h3>再製（須全部成立）</h3><ul><li>已有可直接沿用的完整版型或完成稿（上面新增資訊或圖示就不算）</li><li>只需等比例縮放、延伸或裁切（上面新增資訊或圖示就不算）</li><li>單純更換文案、價格、日期或圖片（上面新增資訊或圖示就不算）</li><li>不需要重建主要構圖與資訊層級</li></ul></article></div></section></div>}
+  </main>;
+}
+
+// 獨立頁面：未登入時要輸入團隊密碼（只開放階段判定，其他功能仍需設計需求系統帳號）
+export default function Home() {
+  const [state, setState] = useState<"checking" | "locked" | "ok">("checking");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetch("/api/status").then((response) => setState(response.status === 401 ? "locked" : "ok")).catch(() => setState("ok"));
+  }, []);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+      const payload = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "登入失敗，請稍後再試。");
+      setState("ok");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "登入失敗，請稍後再試。"); }
+    finally { setBusy(false); }
+  }
+  if (state === "checking") return <main className="login-shell"><LoaderCircle className="spin" size={24} /></main>;
+  if (state === "ok") return <Classifier />;
+  return <main className="login-shell">
+    <form className="panel login-card" onSubmit={submit}>
+      <span className="login-icon"><LockKeyhole size={24} /></span>
+      <h1>EMC AI 階段判定器</h1>
+      <p>請輸入團隊密碼後使用。</p>
+      <input type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} placeholder="團隊密碼" aria-label="團隊密碼" />
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="analyze" disabled={busy || !password}>{busy ? "登入中…" : "登入"}</button>
+    </form>
   </main>;
 }

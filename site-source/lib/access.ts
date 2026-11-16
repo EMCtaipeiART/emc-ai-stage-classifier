@@ -65,6 +65,13 @@ async function verifyEditorToken(token: string): Promise<string> {
 /** 回傳通過驗證的使用者代號；未通過回傳 null。只認 EMC 設計需求系統已登入帳號的 token（不再有團隊密碼）；只有本機開發（非 production）不擋。 */
 export async function authorize(request: Request, _cookieValue?: string): Promise<string | null> {
   if (process.env.NODE_ENV !== "production") return "local-user";
+  // 獨立頁面（/）的團隊密碼：只開放階段判定本身（分析、紀錄、狀態），其他功能（服裝、角色…）仍只認設計需求系統的帳號 token
+  const password = accessPassword();
+  if (password && new URL(request.url).pathname.match(/^\/api\/(analyze|history|status)(\/|$)/)) {
+    const expected = await sessionToken(password);
+    const cookie = (request.headers.get("cookie") || "").split(/;\s*/).find((part) => part.startsWith(`${AUTH_COOKIE}=`));
+    if ((cookie && cookie.slice(AUTH_COOKIE.length + 1) === expected) || request.headers.get(ACCESS_HEADER) === expected) return "team-password";
+  }
   const editorToken = request.headers.get(EDITOR_TOKEN_HEADER);
   if (editorToken) {
     let account = await verifyEditorToken(editorToken).catch(() => "");
