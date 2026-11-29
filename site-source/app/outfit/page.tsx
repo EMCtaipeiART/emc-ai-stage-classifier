@@ -174,7 +174,7 @@ export default function OutfitPage() {
   const [personaDept, setPersonaDept] = useState("");
   const [wizardView, setWizardView] = useState(true);
   const [personaHeadOpen, setPersonaHeadOpen] = useState("");
-  const showWizard = Boolean(persona && !persona.completed && /企劃部|專案部/.test(personaDept));   // 企劃部、專案部同仁第一次建立角色；完成後就不再出現
+  const showWizard = Boolean(persona && !persona.completed && !/^(設計部|測試員)?$/.test(personaDept));   // 設計部以外的同仁第一次建立角色；完成後就不再出現
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(false);
@@ -607,7 +607,7 @@ export default function OutfitPage() {
       {home ? <>
         {panel === "make" && <div id="hub-panel" className="hub-panel">
           <p className="history-total" style={{ marginTop: 0 }}>第一個角色免費，之後每多做一個要 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 平台幣；完成案件的積分 1 點 = 1 平台幣。</p>
-          <CharacterWorkshop onNew={() => { setWorkshopOpen("new"); scrollStudioTop(); }} key={workshopOpen || "mine"} token={token} departmentLabel="設計部、企劃部、專案部" canAll={canAll} openId={workshopOpen} onPublished={() => setWorkshopTick((n) => n + 1)} />
+          <CharacterWorkshop onNew={() => { setWorkshopOpen("new"); scrollStudioTop(); }} key={workshopOpen || "mine"} token={token} departmentLabel="凱曜" canAll={canAll} openId={workshopOpen} onPublished={() => setWorkshopTick((n) => n + 1)} />
           {canAll && <div className="admin-note" style={{ marginTop: 18 }}><b>管理者專區：</b>下面是「全部人員」的角色製作單，可以開啟重新編輯、代為發佈、改發佈給別人、取消上線或刪除。一般同仁只會看到自己的角色清單。</div>}
           <CharacterAdmin canAll={canAll} token={token} refreshKey={workshopTick} onOpen={(id) => { setWorkshopOpen(id); scrollStudioTop(); }} />
         </div>}
@@ -721,7 +721,7 @@ export default function OutfitPage() {
         </article>)}</div>}
       </section></div>}
       {home && panel === "wallet" && <div id="hub-panel" className="hub-panel">
-        <div className="coin-guide"><div><b>怎麼賺</b><p>設計師完成案件，積分 1 點 = 1 平台幣。企劃部、專案部同仁可以由同事轉讓取得。</p></div><div><b>可以花在哪</b><p>多做一個角色 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 點（第 1 個免費）；AI 服裝生成一次 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 點（一次三組），不滿意再生成 {fmtCoin(wallet?.spendPerRegeneration ?? 50)} 點。失敗會自動退回。</p></div><div><b>可以轉給同事</b><p>點數夠的人就能做角色、生成服裝，不分部門。也可以把點數轉給想玩的同事，立即入帳。</p></div></div>
+        <div className="coin-guide"><div><b>怎麼賺</b><p>設計師完成案件，積分 1 點 = 1 平台幣。其他同仁完成自己負責專案的案件也會累積，或由同事轉讓取得。</p></div><div><b>可以花在哪</b><p>多做一個角色 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 點（第 1 個免費）；AI 服裝生成一次 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 點（一次三組），不滿意再生成 {fmtCoin(wallet?.spendPerRegeneration ?? 50)} 點。失敗會自動退回。</p></div><div><b>可以轉給同事</b><p>點數夠的人就能做角色、生成服裝，不分部門。也可以把點數轉給想玩的同事，立即入帳。</p></div></div>
       {(wallet?.designer ? <section className="history">
         <div className="section-head"><div className="preview-title"><h2>我的餘額與明細</h2></div><button className="refresh" onClick={() => void loadWallet()}>重新整理</button></div>
         <div className="wallet" style={{ marginBottom: 14 }}><div className="wallet-top"><div><span className="wallet-label">{wallet.name} 的平台幣</span><b className="wallet-balance">{fmtCoin(wallet.balance)}<small> 點</small></b></div><div className="wallet-rule">完成案件積分 1 點 = 1 點（{wallet.startDate} 起）</div></div></div>

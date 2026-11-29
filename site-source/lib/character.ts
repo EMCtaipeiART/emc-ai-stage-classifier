@@ -29,9 +29,9 @@ export const FREE_START_RUNS = 3;   // 每人最多重新生成三視圖幾次�
 export const jobKey = (id: string, name: string) => `char/${id}/${name}.png`;
 export const angleName = (deg: number) => `a${String(deg).padStart(3, "0")}`;
 
-/** 能用角色工坊的人：設計部、企劃部、專案部同仁與管理者。 */
+/** 能用角色工坊的人：全體凱曜同仁（登入設計需求系統即可）。 */
 export function canUseCharacterStudio(who: Who) {
-  return canManageAll(who) || who.designer || who.pixelDesigner || /企劃部|專案部|設計部|測試員/.test(who.department || "");
+  return Boolean(who.account);
 }
 
 /** 管理者可以把角色發佈給誰：後台資料庫「帳號設定」裡全部人員（所有部門），加上 Pixel Office 12 人與自己。 */
@@ -44,7 +44,7 @@ export async function publishTargets(who: Who, request: Request): Promise<string
 export async function requireWho(request: Request): Promise<{ who: Who } | { error: Response }> {
   const who = await whoami(request);
   if (!who) return { error: Response.json({ error: "登入已過期，請回設計需求系統重新登入後再進入。", reason: "TOKEN_EXPIRED" }, { status: 401 }) };
-  if (!canUseCharacterStudio(who)) return { error: Response.json({ error: "角色工坊僅限設計部、企劃部、專案部同仁與管理者使用。" }, { status: 403 }) };
+  if (!canUseCharacterStudio(who)) return { error: Response.json({ error: "角色工坊僅限凱曜同仁使用。" }, { status: 403 }) };
   return { who };
 }
 
