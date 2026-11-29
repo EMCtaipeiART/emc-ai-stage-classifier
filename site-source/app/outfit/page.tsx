@@ -594,7 +594,7 @@ export default function OutfitPage() {
   return <div className={"studio" + (embed ? " embed" : "")} data-theme={theme}>
     <header><a className="brand" href="/outfit"><span className="mark"><Shirt size={23} /></span><span>PIXEL OFFICE<small>OUTFIT STUDIO</small></span></a><div className="head-right"><span className="private-dot">團隊工具</span><a className="studio-link" href="/">階段判定器 <ArrowUpRight size={14} /></a><a className="studio-link" href="/api/logout"><LogOut size={14} />登出</a></div></header>
     <main>
-      {home && <OfficeTheater myName={wallet?.name || ""} characters={pub ? pub.characters : null} onStart={() => openPanel("make")} />}
+      {home && <OfficeTheater characters={pub ? pub.characters : null} />}
       {!home && !(showWizard && wizardView && persona) && <button type="button" className="back-home" onClick={() => openPanel("make")}><ArrowLeft size={14} />回到角色首頁</button>}
       {showWizard && wizardView && persona ? <div id="sec-make"><CharacterWorkshop token={token} departmentLabel={personaDept || "你的部門"} canAll={canAll} onPublished={() => { setPersona({ ...persona, completed: true, step: "done" }); }}/></div> : <>
       {showWizard && persona && <div className="persona-banner"><span>你正在建立角色：頭像對位 → 身體拼接，兩項都按「完成」後這個流程就結束，頭像框會自動更新。</span><span className="persona-banner-actions">{mode === "outfit" && persona.headItemId && <button onClick={() => { setPersonaHeadOpen(persona.headItemId); setMode("head"); }}>回頭像對位</button>}<button onClick={() => { setWizardView(true); setPersonaHeadOpen(""); }}>返回建立角色步驟</button></span></div>}

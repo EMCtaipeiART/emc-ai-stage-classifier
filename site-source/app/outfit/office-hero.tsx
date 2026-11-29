@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * 服裝頁開場：左邊是一句話說明＋大按鈕，右邊是「辦公室劇場」——嵌進來的 3D 辦公室（pixel-plaza ?cinema=1），
@@ -11,7 +11,9 @@ export const DESIGN_FIRST = ["Machi", "Anna", "Amber", "Leona", "Noise"];   // �
 const CINEMA_ORIGIN = "https://emc-art.com";
 const CINEMA_VERSION = "20261123";   // 3D 辦公室劇場有改動時一起加一，瀏覽器才不會抓到舊檔
 
-export default function OfficeTheater({ myName, characters, onStart }: { myName: string; characters: Record<string, number> | null; onStart: () => void }) {
+export default function OfficeTheater({ characters }: { characters: Record<string, number> | null }) {
+  // 內嵌在主站時請外層切到多元宇宙；單獨開這一頁時直接前往 3D 辦公室
+  const enterUniverse = () => { if (window.parent !== window) window.parent.postMessage({ type: "emcOpenUniverse" }, "*"); else window.location.href = `${CINEMA_ORIGIN}/pixel-plaza/`; };
   const [cine, setCine] = useState<"idle" | "tap" | "loading" | "ready" | "off">("idle");
   const [ctaPulse, setCtaPulse] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -45,7 +47,6 @@ export default function OfficeTheater({ myName, characters, onStart }: { myName:
     document.addEventListener("fullscreenchange", h);
     return () => document.removeEventListener("fullscreenchange", h);
   }, []);
-  const hasMine = useMemo(() => Boolean(myName) && Boolean(characters) && (myName in (characters || {}) || DESIGN_FIRST.includes(myName)), [myName, characters]);
 
   useEffect(() => {
     if (!characters || cine !== "idle") return;
@@ -80,7 +81,7 @@ export default function OfficeTheater({ myName, characters, onStart }: { myName:
       <span className="th-eyebrow">EMC PIXEL OFFICE</span>
       <h2>歡迎入職，<br />你的位置留好了</h2>
       <p>上傳一張照片，AI 幫你做出專屬的像素角色。完成後你會出現在公司的多元宇宙裡，和同事一起上班、走動、聊天，是辦公室裡的一點小樂趣。</p>
-      <button type="button" className={`th-cta${ctaPulse ? " pulse" : ""}`} onClick={onStart}>{hasMine ? "換一個新造型" : "做我的角色，入座"}<span aria-hidden>→</span></button>
+      <button type="button" className={`th-cta${ctaPulse ? " pulse" : ""}`} onClick={enterUniverse}>進入多元宇宙<span aria-hidden>→</span></button>
       <small className="th-note">{cine === "tap" ? "點畫面上的播放鈕，看設計部的小短劇" : cine === "loading" ? "辦公室劇場載入中，稍等幾秒就開演" : cine === "ready" ? "正在上映：《最後一版》" : "設計部的日常，等你加入"}</small>
     </div>
     <div ref={stage} className={`th-stage${full ? " is-full" : ""}`} role="group" aria-label="辦公室劇場" style={cine === "ready" ? { cursor: "pointer" } : undefined} onPointerMove={() => { if (cine === "ready") wake(); }} onPointerDown={(e) => { tapHidden.current = !ctlOn && e.pointerType !== "mouse"; if (cine === "ready") wake(); }} onClick={(e) => { if (tapHidden.current) { tapHidden.current = false; return; } if (cine !== "ready" || (e.target as HTMLElement).closest(".th-ctls, .th-exit")) return; frame.current?.contentWindow?.postMessage({ type: "cinemaToggle" }, CINEMA_ORIGIN); }}>   {/* 點畫面暫停／繼續 */}
