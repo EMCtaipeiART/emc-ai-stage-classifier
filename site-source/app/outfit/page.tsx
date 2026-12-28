@@ -3,13 +3,13 @@
 import { ChangeEvent, DragEvent, ReactElement, useEffect, useMemo, useRef, useState } from "react";
 import { normalizePhoto } from "@/lib/normalize-photo";
 import "./studio.css";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Check, Coins, Download, LoaderCircle, LogOut, Pencil, Shirt, SlidersHorizontal, Sparkles, Star, Crown, Glasses, Trash2, TriangleAlert, Upload, UserRound, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Check, Coins, Armchair, FileText, ChevronDown, Download, LoaderCircle, LogOut, Pencil, Shirt, SlidersHorizontal, Sparkles, Star, Crown, Glasses, Trash2, TriangleAlert, Upload, UserRound, X } from "lucide-react";
 import HeadStudio from "./head-studio";
 import { type PersonaState } from "./persona-wizard";
 import CharacterWorkshop from "./character-workshop";
 import CharacterAdmin from "./character-admin";
 import SeatPicker from "./seat-picker";
-import OfficeTheater, { DESIGN_FIRST } from "./office-hero";
+import OfficeTheater from "./office-hero";
 import { analyzeOutfit, detectNecks, splitViews, type Check as QaCheck, type ViewBox } from "@/lib/outfit-check";
 import { BODY_REF_HEIGHT, chinOf, defaultHeadFit, HEAD_FEMALE, HEAD_K, HEAD_NAMES, HEAD_OVERLAP, HEADS, type HeadFit } from "@/lib/outfit-heads";
 import { formatTwd, formatUsd } from "@/lib/pricing";
@@ -161,6 +161,7 @@ function normalizedSheet(source: HTMLImageElement, views: ViewBox[]) {
 export default function OutfitPage() {
   const [workshopOpen, setWorkshopOpen] = useState("");
   const [workshopTick, setWorkshopTick] = useState(0);
+  const [workshopSession, setWorkshopSession] = useState(0);
   const [mode, setMode] = useState<"outfit" | "head" | "cap" | "glasses" | "workshop" | "seat" | "records" | "wallet">("workshop");
   // 管理者與 Machi：可以看、編輯全部人員的「我的服裝」
   const [libScope, setLibScope] = useState<"mine" | "all">("mine");
@@ -523,7 +524,7 @@ export default function OutfitPage() {
   }, [persona?.completed, persona?.outfitItemId, library, token, headsImg]);
   /** 個人形象：直接打開指定的身體製作單，進入拼接（頭像用剛存好的那一個）。 */
   async function openOutfitById(id: string) {
-    setMode("workshop"); setWizardView(false); setPersonaHeadOpen("");
+    setMode("outfit"); setWizardView(false); setPersonaHeadOpen("");
     try {
       const list = await fetch("/api/outfit/items", { headers: authHeaders() }).then((r) => r.json()) as { items?: Item[] };
       const target = list.items?.find((entry) => entry.id === id);
@@ -564,7 +565,7 @@ export default function OutfitPage() {
   }
   /** 新的一件：不帶製作單編號，扣 200 點。 */
   function startNew() { setFitOwner(""); setJob(null); setPhase("make"); setFitBody(null); void generate(); }
-  const home = mode === "workshop" || mode === "seat" || mode === "records" || mode === "wallet";   // 首頁四個章節同一頁往下排；其餘（服裝拼接、頭像、帽子、眼鏡）是製作中的畫面
+  const home = mode === "workshop" || mode === "seat" || mode === "records" || mode === "wallet";   // 首頁四個分頁；其餘（服裝拼接、頭像、帽子、眼鏡）由更多造型工具進入
   const [panel, setPanel] = useState<"make" | "seat" | "records" | "wallet">("make");
   const [pub, setPub] = useState<{ characters: Record<string, number>; seats: Record<string, string> } | null>(null);   // 公開的已發佈角色與座位（開場小劇場、功能卡的狀態都用它）
   useEffect(() => { fetch("/api/public/characters", { cache: "no-store" }).then((r) => r.json() as Promise<{ characters?: Record<string, number>; seats?: Record<string, string> }>).then((d) => setPub({ characters: d.characters || {}, seats: d.seats || {} })).catch(() => setPub({ characters: {}, seats: {} })); }, [workshopTick]);
@@ -594,22 +595,28 @@ export default function OutfitPage() {
   return <div className={"studio" + (embed ? " embed" : "")} data-theme={theme}>
     <header><a className="brand" href="/outfit"><span className="mark"><Shirt size={23} /></span><span>PIXEL OFFICE<small>OUTFIT STUDIO</small></span></a><div className="head-right"><span className="private-dot">團隊工具</span><a className="studio-link" href="/">階段判定器 <ArrowUpRight size={14} /></a><a className="studio-link" href="/api/logout"><LogOut size={14} />登出</a></div></header>
     <main>
-      {home && <OfficeTheater characters={pub ? pub.characters : null} />}
+      {home && <OfficeTheater characters={pub ? pub.characters : null} onCreate={() => openPanel("make")} />}
       {!home && !(showWizard && wizardView && persona) && <button type="button" className="back-home" onClick={() => openPanel("make")}><ArrowLeft size={14} />回到角色首頁</button>}
-      {showWizard && wizardView && persona ? <div id="sec-make"><CharacterWorkshop token={token} departmentLabel={personaDept || "你的部門"} canAll={canAll} onPublished={() => { setPersona({ ...persona, completed: true, step: "done" }); }}/></div> : <>
-      {showWizard && persona && <div className="persona-banner"><span>你正在建立角色：頭像對位 → 身體拼接，兩項都按「完成」後這個流程就結束，頭像框會自動更新。</span><span className="persona-banner-actions">{mode === "outfit" && persona.headItemId && <button onClick={() => { setPersonaHeadOpen(persona.headItemId); setMode("head"); }}>回頭像對位</button>}<button onClick={() => { setWizardView(true); setPersonaHeadOpen(""); }}>返回建立角色步驟</button></span></div>}
-      {home && <div className="hub" role="tablist" aria-label="功能">{([
-        ["make", <UserRound key="a" size={19} />, "我的角色", "上傳照片，做出你在多元宇宙裡的分身；也可以新增、切換造型。", Boolean(wallet?.name && pub && (wallet.name in pub.characters || DESIGN_FIRST.includes(wallet.name))) ? "已經在辦公室了" : "還沒有角色，從這裡開始"],
-        ["seat", <Crown key="b" size={19} />, "我的座位", "選一個固定座位，上班時同事就會看到你坐在那裡。", wallet?.name && pub?.seats?.[wallet.name] ? "已指定固定座位" : "目前自由走動"],
-        ["records", <Shirt key="c" size={19} />, "製作紀錄", "每次 AI 生成的圖片與結果都留在這裡，可以回頭查看。", `共 ${totals.runs} 次生成`],
-        ["wallet", <Coins key="d" size={19} />, "平台幣", "做角色、生成服裝用的點數；完成案件賺，也能轉給同事。", wallet?.designer ? `目前 ${fmtCoin(wallet.balance)} 點` : "尚未有平台幣帳戶"],
-      ] as Array<["make" | "seat" | "records" | "wallet", ReactElement, string, string, string]>).map(([key, icon, title, desc, stat]) => <button key={key} type="button" role="tab" aria-selected={panel === key} className={`hub-card${panel === key ? " on" : ""}`} onClick={() => openPanel(key)}><span className="hub-ic">{icon}</span><b>{title}</b><p>{desc}</p><span className="hub-stat">{stat}</span></button>)}</div>}
+      {!home && showWizard && persona && (persona.headItemId || persona.outfitItemId) && <div className="persona-banner"><span>你正在建立角色：頭像對位 → 身體拼接，兩項都按「完成」後這個流程就結束，頭像框會自動更新。</span><span className="persona-banner-actions">{mode === "outfit" && persona.headItemId && <button onClick={() => { setPersonaHeadOpen(persona.headItemId); setMode("head"); }}>回頭像對位</button>}<button onClick={() => { setWizardView(true); setPersonaHeadOpen(""); openPanel("make"); }}>返回建立角色步驟</button></span></div>}
+      {home && <nav className="hub" aria-label="角色頁功能">{([
+        ["make", <UserRound key="a" size={18} />, "我的角色", "建立角色、切換造型"],
+        ["seat", <Armchair key="b" size={18} />, "我的座位", "選擇辦公室座位"],
+        ["records", <FileText key="c" size={18} />, "製作紀錄", "查看歷次生成結果"],
+        ["wallet", <Coins key="d" size={18} />, "平台幣", "餘額、取得與使用紀錄"],
+      ] as Array<["make" | "seat" | "records" | "wallet", ReactElement, string, string]>).map(([key, icon, title, desc]) => <button key={key} type="button" aria-current={panel === key ? "page" : undefined} aria-controls="hub-panel" className={`hub-card${panel === key ? " on" : ""}`} onClick={() => openPanel(key)}><span className="hub-ic">{icon}</span><span className="hub-copy"><b>{title}</b><span>{desc}</span></span></button>)}</nav>}
       {home ? <>
-        {panel === "make" && <div id="hub-panel" className="hub-panel">
-          <p className="history-total" style={{ marginTop: 0 }}>第一個角色免費，之後每多做一個要 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 平台幣；完成案件的積分 1 點 = 1 平台幣。</p>
-          <CharacterWorkshop onNew={() => { setWorkshopOpen("new"); scrollStudioTop(); }} key={workshopOpen || "mine"} token={token} departmentLabel="凱曜" canAll={canAll} openId={workshopOpen} onPublished={() => setWorkshopTick((n) => n + 1)} />
-          {canAll && <div className="admin-note" style={{ marginTop: 18 }}><b>管理者專區：</b>下面是「全部人員」的角色製作單，可以開啟重新編輯、代為發佈、改發佈給別人、取消上線或刪除。一般同仁只會看到自己的角色清單。</div>}
-          <CharacterAdmin canAll={canAll} token={token} refreshKey={workshopTick} onOpen={(id) => { setWorkshopOpen(id); scrollStudioTop(); }} />
+        {panel === "make" && <div id="hub-panel" className="hub-panel character-home">
+          <CharacterWorkshop onNew={() => { setWorkshopOpen("new"); setWorkshopSession((n) => n + 1); scrollStudioTo("hub-panel"); }} key={`${workshopOpen || "mine"}:${workshopSession}`} token={token} departmentLabel={showWizard ? personaDept || "你的部門" : "凱曜"} canAll={canAll} openId={workshopOpen} onSeat={() => openPanel("seat")} onPublished={() => { if (showWizard && wizardView && persona) setPersona({ ...persona, completed: true, step: "done" }); setWorkshopTick((n) => n + 1); }} />
+          <CharacterAdmin canAll={canAll} currentName={wallet?.name || ""} currentAccount={wallet?.account || ""} token={token} refreshKey={workshopTick} onOpen={(id) => { setWorkshopOpen(id); setWorkshopSession((n) => n + 1); scrollStudioTo("hub-panel"); }} />
+          <details className="studio-tools">
+            <summary><span><Shirt size={16} />更多造型工具 <small>服裝、頭像與個人形象</small></span><ChevronDown size={14} /></summary>
+            <p>分別製作服裝、頭像與配件，或繼續編輯已有的個人形象。各工具保留原本的費用與使用規則。</p>
+            <div className="tool-links">{([["outfit", "服裝與身體拼接", Shirt], ["head", "頭像", UserRound], ["cap", "帽子", Crown], ["glasses", "眼鏡", Glasses]] as const).map(([value, label, Icon]) => <button key={value} type="button" onClick={() => { setWizardView(false); setMode(value); scrollStudioTop(); }}><Icon size={16} />{label}<ArrowRight size={14} /></button>)}</div>
+            {persona && (persona.headItemId || persona.outfitItemId) && <div className="tool-links">
+              {persona.headItemId && <button type="button" onClick={() => { setWizardView(false); setPersonaHeadOpen(persona.headItemId); setMode("head"); scrollStudioTop(); }}>個人形象：頭像對位</button>}
+              {persona.outfitItemId && <button type="button" onClick={() => { setWizardView(false); void openOutfitById(persona.outfitItemId); }}>個人形象：身體拼接</button>}
+            </div>}
+          </details>
         </div>}
         {panel === "seat" && <div id="hub-panel" className="hub-panel"><SeatPicker token={token} canAll={canAll} /></div>}
       
@@ -721,7 +728,7 @@ export default function OutfitPage() {
         </article>)}</div>}
       </section></div>}
       {home && panel === "wallet" && <div id="hub-panel" className="hub-panel">
-        <div className="coin-guide"><div><b>怎麼賺</b><p>設計師完成案件，積分 1 點 = 1 平台幣。其他同仁完成自己負責專案的案件也會累積，或由同事轉讓取得。</p></div><div><b>可以花在哪</b><p>多做一個角色 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 點（第 1 個免費）；AI 服裝生成一次 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 點（一次三組），不滿意再生成 {fmtCoin(wallet?.spendPerRegeneration ?? 50)} 點。失敗會自動退回。</p></div><div><b>可以轉給同事</b><p>點數夠的人就能做角色、生成服裝，不分部門。也可以把點數轉給想玩的同事，立即入帳。</p></div></div>
+        <div className="coin-guide"><div><b>怎麼賺</b><p>設計師完成案件，積分 1 點 = 1 平台幣。其他同仁完成自己負責專案的案件也會累積，或由同事轉讓取得。</p></div><div><b>可以花在哪</b><p>多做一個角色 100 點（第 1 個免費）；AI 服裝生成一次 {fmtCoin(wallet?.spendPerGeneration ?? 100)} 點（一次三組），不滿意再生成 {fmtCoin(wallet?.spendPerRegeneration ?? 50)} 點。失敗會自動退回。</p></div><div><b>可以轉給同事</b><p>點數夠的人就能做角色、生成服裝，不分部門。也可以把點數轉給想玩的同事，立即入帳。</p></div></div>
       {(wallet?.designer ? <section className="history">
         <div className="section-head"><div className="preview-title"><h2>我的餘額與明細</h2></div><button className="refresh" onClick={() => void loadWallet()}>重新整理</button></div>
         <div className="wallet" style={{ marginBottom: 14 }}><div className="wallet-top"><div><span className="wallet-label">{wallet.name} 的平台幣</span><b className="wallet-balance">{fmtCoin(wallet.balance)}<small> 點</small></b></div><div className="wallet-rule">完成案件積分 1 點 = 1 點（{wallet.startDate} 起）</div></div></div>
@@ -733,7 +740,6 @@ export default function OutfitPage() {
         <p className="history-total">你的最近 {wallet.recent.length} 筆紀錄（完整帳本由管理員保存，每筆都有簽章，無法事後修改）</p>
         {!wallet.recent.length ? <p className="empty-note">還沒有紀錄。完成案件後，積分會自動記入。</p> : <div className="records">{wallet.recent.map((entry) => <article key={entry.seq} className="coin-entry"><time>{formatTime(entry.at)}</time><strong>{entry.label}{entry.counterparty ? `（${entry.kind === "transfer_in" ? "來自" : "給"} ${entry.counterparty}）` : ""}</strong><span className="coin-memo">{entry.memo}</span><b className={entry.amount >= 0 ? "plus" : "minus"}>{entry.amount >= 0 ? "+" : ""}{fmtCoin(entry.amount)}</b></article>)}</div>}
       </section> : <section className="history"><div className="section-head"><div className="preview-title"><h2>我的餘額與明細</h2></div></div><p className="empty-note">{!token ? "請從設計需求系統進入。" : walletError ? walletError : !wallet ? "讀取中…" : wallet.admin ? "管理員沒有個人平台幣，做角色與生成不扣點。" : "你目前沒有平台幣帳戶。請設計部同事轉讓點數，或聯絡管理員。"}</p></section>)}</div>}
-      </>}
       <footer><span>PIXEL OFFICE / CREATIVE TOOLS</span><span>每一套，都有你的風格。</span></footer>
     </main>
   </div>;

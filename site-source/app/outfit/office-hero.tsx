@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, DoorOpen, Play } from "lucide-react";
 
 /**
  * 服裝頁開場：左邊是一句話說明＋大按鈕，右邊是「辦公室劇場」——嵌進來的 3D 辦公室（pixel-plaza ?cinema=1），
@@ -11,7 +12,7 @@ export const DESIGN_FIRST = ["Machi", "Anna", "Amber", "Leona", "Noise"];   // �
 const CINEMA_ORIGIN = "https://emc-art.com";
 const CINEMA_VERSION = "20261123";   // 3D 辦公室劇場有改動時一起加一，瀏覽器才不會抓到舊檔
 
-export default function OfficeTheater({ characters }: { characters: Record<string, number> | null }) {
+export default function OfficeTheater({ characters, onCreate }: { characters: Record<string, number> | null; onCreate: () => void }) {
   // 內嵌在主站時請外層切到多元宇宙；單獨開這一頁時直接前往 3D 辦公室
   const enterUniverse = () => { if (window.parent !== window) window.parent.postMessage({ type: "emcOpenUniverse" }, "*"); else window.location.href = `${CINEMA_ORIGIN}/pixel-plaza/`; };
   const [cine, setCine] = useState<"idle" | "tap" | "loading" | "ready" | "off">("idle");
@@ -80,11 +81,13 @@ export default function OfficeTheater({ characters }: { characters: Record<strin
     <div className="th-copy">
       <span className="th-eyebrow">EMC PIXEL OFFICE</span>
       <h2>歡迎入職，<br />你的位置留好了</h2>
-      <p>上傳一張照片，AI 幫你做出專屬的像素角色。完成後你會出現在公司的多元宇宙裡，和同事一起上班、走動、聊天，是辦公室裡的一點小樂趣。</p>
-      <button type="button" className={`th-cta${ctaPulse ? " pulse" : ""}`} onClick={enterUniverse}>進入多元宇宙<span aria-hidden>→</span></button>
-      <small className="th-note">{cine === "tap" ? "點畫面上的播放鈕，看設計部的小短劇" : cine === "loading" ? "辦公室劇場載入中，稍等幾秒就開演" : cine === "ready" ? "正在上映：《最後一版》" : "設計部的日常，等你加入"}</small>
+      <p>上傳一張照片，建立專屬角色，和同事一起進入凱曜多元宇宙。已經有角色？直接進辦公室就好。</p>
+      <div className="th-actions"><button type="button" className="th-cta" onClick={onCreate}>建立我的角色 <ArrowRight size={16} /></button><button type="button" className={`th-cta th-secondary${ctaPulse ? " pulse" : ""}`} onClick={enterUniverse}><DoorOpen size={15} />進入多元宇宙</button></div>
+      <small className="th-note">首次建立角色免費</small>
     </div>
     <div ref={stage} className={`th-stage${full ? " is-full" : ""}`} role="group" aria-label="辦公室劇場" style={cine === "ready" ? { cursor: "pointer" } : undefined} onPointerMove={() => { if (cine === "ready") wake(); }} onPointerDown={(e) => { tapHidden.current = !ctlOn && e.pointerType !== "mouse"; if (cine === "ready") wake(); }} onClick={(e) => { if (tapHidden.current) { tapHidden.current = false; return; } if (cine !== "ready" || (e.target as HTMLElement).closest(".th-ctls, .th-exit")) return; frame.current?.contentWindow?.postMessage({ type: "cinemaToggle" }, CINEMA_ORIGIN); }}>   {/* 點畫面暫停／繼續 */}
+      <span className="th-label"><Play size={12} />辦公室劇場</span>
+      <span className="th-caption" role="status">{cine === "loading" ? "辦公室劇場載入中…" : cine === "tap" ? "《最後一版》・點畫面播放" : cine === "off" ? "《最後一版》・目前顯示辦公室劇照" : "正在上映：《最後一版》"}</span>
       {(cine === "loading" || cine === "ready") && <iframe ref={frame} className={`th-cine${cine === "ready" ? " on" : ""}`} title="辦公室劇場" tabIndex={-1} aria-hidden src={`${CINEMA_ORIGIN}/pixel-plaza/cinema-video.html?embed=1&v=${CINEMA_VERSION}`} allow="autoplay; fullscreen" />}
       {full && <button type="button" className={`th-exit${ctlOn || ended ? "" : " hide"}`} onClick={exitFull}>✕ 退出全螢幕</button>}
       {cine === "ready" && <div className={`th-ctls${ctlOn || ended ? "" : " hide"}`}>

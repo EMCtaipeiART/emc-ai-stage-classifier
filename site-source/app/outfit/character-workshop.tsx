@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, LoaderCircle, Sparkles, Upload, UserRound, X } from "lucide-react";
+import { Armchair, ArrowRight, Box, Check, DoorOpen, LoaderCircle, PanelsTopLeft, Sparkles, Upload, X } from "lucide-react";
 import { normalizePhoto } from "@/lib/normalize-photo";
 import SeatPicker from "./seat-picker";
 import {
@@ -53,25 +53,25 @@ function Timeline({ stage, ts, busy, elapsed, viaApi, notice, auto }: { stage: s
     { label: "完成", state: stage === "done" && walkDone ? "done" : "wait", detail: stage === "done" && walkDone ? "全部完成" : "" },
   ];
   const total = stage === "angles" ? gridRemain + walkEst : stage === "review" ? walkEst : stage === "done" && !walkDone ? walkRemain : 0;
-  const color = { done: "#2fbf57", active: "#f08a1c", wait: "#c3ccd4", fail: "#d9534f" } as const;
+  const color = { done: "var(--green)", active: "var(--amber)", wait: "var(--faint)", fail: "var(--danger)" } as const;
   return <div className="preview" style={{ marginTop: 14 }}>
     <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 6, alignItems: "baseline" }}>
       <b>製作進度</b>
       <span className="persona-hint" style={{ margin: 0 }}>{total > 0 ? `全部完成預估還要${fmtMin(total)}` : ""}</span>
     </div>
-    {notice && <p className="persona-hint" style={{ color: "#c0392b", margin: "6px 0 0" }}>{notice}</p>}
+    {notice && <p className="persona-hint" style={{ color: "var(--danger)", margin: "6px 0 0" }}>{notice}</p>}
     <ol style={{ listStyle: "none", margin: "12px 0 0", padding: 0 }}>{steps.map((st, i) => <li key={st.label} style={{ display: "grid", gridTemplateColumns: "26px 1fr", gap: 10, paddingBottom: i === steps.length - 1 ? 0 : 14, position: "relative" }}>
-      {i < steps.length - 1 && <span style={{ position: "absolute", left: 12, top: 26, bottom: 0, width: 2, background: st.state === "done" ? color.done : "#dfe5ea" }} />}
+      {i < steps.length - 1 && <span style={{ position: "absolute", left: 12, top: 26, bottom: 0, width: 2, background: st.state === "done" ? color.done : "var(--line)" }} />}
       <span style={{ width: 26, height: 26, borderRadius: 13, background: color[st.state], color: "#fff", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700 }}>{st.state === "done" ? <Check size={15} /> : st.state === "active" ? <LoaderCircle size={15} className="spin" /> : st.state === "fail" ? "!" : i + 1}</span>
-      <div><div style={{ fontWeight: 700, color: st.state === "wait" ? "#7b8791" : undefined }}>{st.label}</div>
+      <div><div style={{ fontWeight: 700, color: st.state === "wait" ? "var(--muted)" : undefined }}>{st.label}</div>
         {st.detail && <div className="persona-hint" style={{ margin: "2px 0 0" }}>{st.detail}</div>}
-        {st.state === "active" && typeof st.pct === "number" && <div style={{ height: 6, borderRadius: 99, background: "#e4eaef", overflow: "hidden", marginTop: 6, maxWidth: 360 }}><div style={{ height: "100%", width: `${st.pct}%`, background: "linear-gradient(90deg,#43d86c,#1aa844)", transition: "width .6s" }} /></div>}
+        {st.state === "active" && typeof st.pct === "number" && <div style={{ height: 6, borderRadius: 99, background: "var(--soft)", overflow: "hidden", marginTop: 6, maxWidth: 360 }}><div style={{ height: "100%", width: `${st.pct}%`, background: "linear-gradient(90deg,#43d86c,#1aa844)", transition: "width .6s" }} /></div>}
       </div>
     </li>)}</ol>
   </div>;
 }
 
-type Props = { token: string; departmentLabel: string; canAll?: boolean; openId?: string; onPublished?: () => void; onNew?: () => void };
+type Props = { token: string; departmentLabel: string; canAll?: boolean; openId?: string; onPublished?: () => void; onNew?: () => void; onSeat: () => void };
 // 管理者發佈時要指定「這套是給誰的」：名單由後端（後台資料庫「帳號設定」）提供
 
 async function postJson<T>(url: string, token: string, body: BodyInit, json = false): Promise<T> {
@@ -85,7 +85,7 @@ async function postJson<T>(url: string, token: string, body: BodyInit, json = fa
   return payload;
 }
 
-export default function CharacterWorkshop({ token, departmentLabel, canAll = false, openId = "", onPublished, onNew }: Props) {
+export default function CharacterWorkshop({ token, departmentLabel, canAll = false, openId = "", onPublished, onNew, onSeat }: Props) {
   const auth = useMemo(() => ({ "x-emc-editor-token": token }), [token]);
   const [job, setJob] = useState<JobInfo | null>(null);
   const [stage, setStage] = useState<"loading" | "upload" | "align" | "angles" | "review" | "done">("loading");
@@ -352,38 +352,37 @@ export default function CharacterWorkshop({ token, departmentLabel, canAll = fal
   const names = ["正面", "側面（朝右）", "背面"];
 
   return <section className="wk">
-    <div className="section-head" style={{ marginTop: 26 }}><span className="step"><UserRound size={15} /></span><div><h2>生成角色</h2><p className="prompt-foot" style={{ margin: 0, fontSize: 11 }}>{departmentLabel}同仁：上傳個人照 → 三視圖對位 → 補其餘角度 → 上線到 3D 辦公室。</p></div></div>
-    <ol className="persona-steps">{STEPS.map((label, index) => <li key={label} onClick={canAll && job && !busy && stage !== "loading" ? () => void goStage(index) : undefined} style={canAll && job ? { cursor: "pointer" } : undefined} title={canAll && job ? "管理者：回到這一步編輯" : undefined} className={index < stepIndex ? "done" : index === stepIndex ? "now" : stage === "done" ? "done" : ""}><span>{index < stepIndex || stage === "done" ? <Check size={13} /> : index + 1}</span>{label}</li>)}</ol>
+    <div className="wk-heading"><div><h1>生成角色 <span className="onboarding-badge">新手引導</span></h1><p>{departmentLabel}同仁，依序完成以下步驟，讓你的角色正式上線。</p></div><small>第一個角色免費 · 其後每套 100 平台幣</small></div>
+    <ol className="persona-steps" aria-label="角色製作進度">{STEPS.map((label, index) => {
+      const complete = index < stepIndex || stage === "done";
+      const editable = canAll && job && !busy && stage !== "loading";
+      const content = <><span className="step-number">{complete ? <Check size={13} /> : index + 1}</span><span className="step-label">{label}</span></>;
+      return <li key={label} aria-current={index === stepIndex && stage !== "done" ? "step" : undefined} className={complete ? "done" : index === stepIndex ? "now" : ""}>{editable ? <button type="button" className="step-link" onClick={() => void goStage(index)} title="管理者：回到這一步編輯">{content}</button> : <div className="step-link">{content}</div>}</li>;
+    })}</ol>
+    <div className="wk-layout"><div className="wk-operation" aria-busy={Boolean(busy) || stage === "loading"}>
     {error && <div className="error" role="alert">{error}</div>}
 
-    {stage === "loading" && <div className="preview" style={{ marginTop: 14 }}><LoaderCircle className="spin" size={20} /> 讀取中…</div>}
+    {stage === "loading" && <div className="preview wk-loading" role="status"><LoaderCircle className="spin" size={20} />{token ? "正在讀取你的製作進度…" : "請從設計需求系統登入後，進入角色頁開始製作。"}</div>}
 
-    {stage === "upload" && <div className="workspace" style={{ gridTemplateColumns: "1fr", marginTop: 14 }}>
-      <section className="control">
+    {stage === "upload" && <section className="control">
         <div className="section-head"><h2>{job ? "重新生成三視圖" : "上傳照片，生成角色"}</h2></div>
         <div className="field-label">個人照片 <span>必填 · 1 張</span></div>
         <button className="drop" onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (!f) return; if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { setError("請拖入 PNG、JPG 或 WebP 圖片。"); return; } if (f.size > 10 * 1024 * 1024) { setError("照片太大（上限 10 MB）。"); return; } setError(""); setFile(f); }} disabled={Boolean(busy)}><span className="upload-icon"><Upload size={22} /></span><strong>{file ? file.name : "拖曳或點擊上傳個人照"}</strong><span>清楚的正面或半身照最準</span><small>PNG / JPG / WebP · 10 MB 以內</small></button>
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f && f.size <= 10 * 1024 * 1024) setFile(f); e.target.value = ""; }} />
         {preview && <div className="thumbs"><div><img src={preview} alt="個人照" /><button onClick={() => setFile(null)} aria-label="移除照片" disabled={Boolean(busy)} style={{ position: "absolute", right: -8, top: -8, zIndex: 2, width: 24, height: 24, minWidth: 24, padding: 0, margin: 0, borderRadius: "50%", border: "2px solid #fff", background: "#2b332e", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 0, cursor: "pointer", boxShadow: "0 1px 4px rgba(0,0,0,.35)" }}><X size={13} strokeWidth={3} style={{ display: "block", margin: 0 }} /></button></div></div>}
-        <label className="field-label" htmlFor="char-notes">提示詞 <span>選填 · 髮型、穿著、帽子、眼鏡都寫在這裡</span></label>
+        <label className="field-label" htmlFor="char-notes">提示詞 <span>選填</span></label>
         <textarea id="char-notes" value={notes} maxLength={300} disabled={Boolean(busy)} placeholder="例如：短髮、戴黑框眼鏡、穿深藍襯衫" onChange={(e) => setNotes(e.target.value)} />
-        <div className="prompt-foot"><span>帽子與眼鏡會直接畫在角色身上，不另外做配件。</span><span>{notes.length}/300</span></div>
+        <div className="prompt-foot"><span>帽子與眼鏡會直接畫在角色身上，不另外做配件。</span><span>{notes.length} / 300</span></div>
         <div className="rules" style={{ marginTop: 18 }}><Check size={15} /><span>已套用固定規範：三視圖（正面、右側、背面）、透明背景</span></div>
         <button className="generate" onClick={() => void generate()} disabled={Boolean(busy) || !file} style={{ marginTop: 18 }}>{busy ? <><LoaderCircle size={19} className="spin" /><span>{busy}…{elapsed} 秒（約 1～3 分鐘）</span></> : <><Sparkles size={19} /><span>{job ? "重新生成三視圖" : "生成三視圖"}</span></>}</button>
-        <small className="cost">使用 OpenAI 圖片模型生成，會產生 API 費用；每次生成都會記錄在下方「製作紀錄」。</small>
-      </section>
-      <section className="preview">
-        <div className="section-head"><div className="preview-title"><h2>製作流程</h2></div></div>
-        <div className="guidance"><div><span>VIEWS</span><b>三視圖＋自動對位</b><p>AI 先畫正面、側面、背面，系統自動量頭頂與腳底並對齊，你只要確認。</p></div><div><span>ANGLES</span><b>一次補齊其餘角度</b><p>確認後用一張圖補齊其他 8 個角度，不滿意的角度可以單獨重算。</p></div></div>
-        <div className="guidance"><div><span>PUBLISH</span><b>上線到 3D 辦公室</b><p>檢查完按「確認上線」，頭像快照也一起更新。</p><button type="button" className="open-btn" style={{ marginTop: 8 }} onClick={() => { try { window.parent.postMessage({ type: "emcOpenUniverse" }, "*"); } catch { /* 外層不收就算了 */ } }}>進入多元宇宙 →</button></div><div><span>SETS</span><b>可以做很多套</b><p>每套都留在「我的角色」，隨時指定哪一套是預設。座位到下方「我的座位」設定。</p></div></div>
-      </section>
-    </div>}
+        <small className="cost">上傳照片後即可生成。每次生成都會記錄在「製作紀錄」。</small>
+      </section>}
 
     {stage === "align" && views.length === 3 && <div className="preview" style={{ marginTop: 14 }}>
-      <p className="persona-hint">已自動把三張圖縮成同高、腳底對齊、置中。紅線＝頭頂，綠線＝腳底，藍線＝中線。{diagnosis?.ok ? "檢查全部通過。" : ""}若頭和身體歪了，用下方滑桿微調；整體不對就回上一步重新生成。</p>
+      <h2 className="wk-card-title">確認三視圖對位</h2><p className="persona-hint">已自動把三張圖縮成同高、腳底對齊、置中。紅線＝頭頂，綠線＝腳底，藍線＝中線。{diagnosis?.ok ? "檢查全部通過。" : ""}若頭和身體歪了，用下方滑桿微調；整體不對就回上一步重新生成。</p>
       {diagnosis && !diagnosis.ok && <ul className="persona-warn">{diagnosis.warnings.map((w) => <li key={w}>⚠ {w}</li>)}</ul>}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
-        {cells.map((cell, i) => <div key={i} style={{ background: "#e4eaef", borderRadius: 12, padding: 6 }}>
+      <div className="wk-align-grid">
+        {cells.map((cell, i) => <div key={i} className="wk-align-view">
           <GuideCanvas cell={cell} />
           <b style={{ display: "block", textAlign: "center", margin: "4px 0" }}>{names[i]}</b>
           <label className="cp-f" style={{ display: "block", fontSize: 12 }}>大小<input type="range" min={0.85} max={1.15} step={0.005} value={adj[i].scale} onChange={(e) => nudge(i, { scale: Number(e.target.value) })} style={{ width: "100%" }} /></label>
@@ -397,29 +396,23 @@ export default function CharacterWorkshop({ token, departmentLabel, canAll = fal
       </div>
     </div>}
 
-    {(stage === "angles" || stage === "review" || stage === "done") && job && <Timeline stage={stage} ts={ts} busy={busy} elapsed={elapsed} viaApi={viaApi} notice={notice} auto={!canAll} />}
-    {(stage === "angles" || stage === "review" || stage === "done") && job && <div className="preview" style={{ marginTop: 14 }}>
-      <h3 style={{ margin: "0 0 4px" }}>等待的時候，先選好你想坐的位置</h3>
-      <p className="persona-hint" style={{ margin: "0 0 10px" }}>上班時間你的角色會坐在這個位置；不選就在辦公室自由走動。點一下想坐的位置就設定好了，之後隨時可以到「我的座位」更改。</p>
-      <SeatPicker token={token} canAll={canAll} defaultName={publishName} />
-    </div>}
     {stage === "angles" && <div className="preview" style={{ marginTop: 14, textAlign: "center", padding: "36px 20px" }}>
       <LoaderCircle size={44} className="spin" style={{ margin: "0 auto" }} />
       <h3 style={{ margin: "14px 0 4px" }}>{busy ? "正在製作你的角色…" : failed.length ? "有幾個角度沒做成功" : "準備中…"}</h3>
-      <p className="persona-hint">AI 正依你確認的三視圖，一次畫出其餘 8 個角度，約 1～3 分鐘，完成會自動進入檢查畫面；不滿意的角度之後可以單獨補算。{!busy && Object.keys(ai).length ? `已完成的 ${Object.keys(ai).length} 個角度都已存起來，只會補算缺的，不會重複計費。` : "做好的角度會即時存起來；中途離開，下次回來只補缺的。"}</p>
-      <div style={{ height: 10, borderRadius: 99, background: "#e4eaef", overflow: "hidden", margin: "14px auto", maxWidth: 420 }}><div style={{ height: "100%", width: `${Object.keys(ai).length / 8 * 100}%`, background: "linear-gradient(90deg,#43d86c,#1aa844)", transition: "width .4s" }} /></div>
+      <p className="persona-hint">AI 正依你確認的三視圖，一次畫出其餘 8 個角度，約 1～3 分鐘，{canAll ? "完成會進入檢查畫面；不滿意的角度可單獨補算。" : "完成後會自動檢查並上線；若上線失敗，可在檢查畫面重試。"}{!busy && Object.keys(ai).length ? `已完成的 ${Object.keys(ai).length} 個角度都已存起來，只會補算缺的，不會重複計費。` : "做好的角度會即時存起來；中途離開，下次回來只補缺的。"}</p>
+      <div style={{ height: 10, borderRadius: 99, background: "var(--soft)", overflow: "hidden", margin: "14px auto", maxWidth: 420 }}><div style={{ height: "100%", width: `${Object.keys(ai).length / 8 * 100}%`, background: "linear-gradient(90deg,#43d86c,#1aa844)", transition: "width .4s" }} /></div>
       <p style={{ fontWeight: 700 }}>已完成 {Object.keys(ai).length} / 8　{busy ? `（${elapsed} 秒）` : ""}</p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(8, 1fr)", gap: 6, maxWidth: 560, margin: "10px auto" }}>{AI_ANGLES.map((deg) => <div key={deg} style={{ fontSize: 11 }}>{ai[deg] ? <Thumb canvas={ai[deg]} /> : <div style={{ aspectRatio: "1", background: "#e4eaef", borderRadius: 8, display: "grid", placeItems: "center" }}>{failed.includes(deg) ? "✕" : busy ? <LoaderCircle size={12} className="spin" /> : ""}</div>}{deg}°</div>)}</div>
+      <div className="wk-angle-grid">{AI_ANGLES.map((deg) => <div key={deg} style={{ fontSize: 11 }}>{ai[deg] ? <Thumb canvas={ai[deg]} /> : <div style={{ aspectRatio: "1", background: "var(--soft)", borderRadius: 8, display: "grid", placeItems: "center" }}>{failed.includes(deg) ? "✕" : busy ? <LoaderCircle size={12} className="spin" /> : ""}</div>}{deg}°</div>)}</div>
       {!busy && <button className="generate" onClick={() => void (Object.keys(ai).length ? fillAngles() : fillGrid(undefined, !(job?.angles as Record<string, number> | undefined)?.["-1"]))}>{failed.length ? "重試" : "開始生成其餘角度"}</button>}
     </div>}
 
     {stage === "review" && <div className="preview" style={{ marginTop: 14 }}>
-      <p className="persona-hint">拖動滑桿轉一圈檢查每個角度：頭、帽子、眼鏡、衣服是不是和三視圖一致，高度與腳底有沒有跳動。哪個角度壞了就單獨重算；都沒問題按「確認上線」。</p>
+      <h2 className="wk-card-title">{canAll ? "檢查並上線" : "自動檢查並上線"}</h2>{!canAll && <p className="persona-hint">系統會自動上線；若沒有成功，可以檢查下方結果後再次按上線按鈕。</p>}<p className="persona-hint">拖動滑桿轉一圈檢查每個角度：頭、帽子、眼鏡、衣服是不是和三視圖一致，高度與腳底有沒有跳動。哪個角度壞了就單獨重算；都沒問題按「確認上線」。</p>
       {canAll && <label style={{ display: "block", fontSize: 12, marginBottom: 6 }}>角度品質（管理者測試）：<select value={quality} onChange={(e) => setQuality(e.target.value as "medium" | "high")}><option value="medium">medium（省錢）</option><option value="high">high（較細緻）</option></select>　<button onClick={() => void fillGrid(undefined, true)} disabled={Boolean(busy)}>用此品質整組重算 8 個角度</button></label>}
       <canvas ref={turnRef} width={320} height={320} style={{ width: 320, maxWidth: "100%", borderRadius: 14, display: "block", margin: "0 auto" }} />
-      <input type="range" min={0} max={ANGLES - 1} step={1} value={turn} onChange={(e) => setTurn(Number(e.target.value))} style={{ width: "100%", marginTop: 8 }} />
+      <input aria-label="旋轉角色檢查角度" type="range" min={0} max={ANGLES - 1} step={1} value={turn} onChange={(e) => setTurn(Number(e.target.value))} style={{ width: "100%", marginTop: 8 }} />
       <p style={{ textAlign: "center", fontWeight: 700 }}>{turn * 30}°</p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6 }}>{frames.map((f, k) => f ? <button key={k} onClick={() => setTurn(k)} style={{ border: k === turn ? "2px solid #2fbf57" : "2px solid transparent", borderRadius: 8, padding: 2, background: "#fff" }}><Thumb canvas={f} /><small>{k * 30}°</small></button> : null)}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 6 }}>{frames.map((f, k) => f ? <button key={k} onClick={() => setTurn(k)} style={{ border: k === turn ? "2px solid var(--green)" : "2px solid transparent", borderRadius: 8, padding: 2, background: "var(--surface)" }}><Thumb canvas={f} /><small>{k * 30}°</small></button> : null)}</div>
       {AI_ANGLES.includes(turn * 30) && <button onClick={() => void fillAngles(turn * 30)} disabled={Boolean(busy)}>{busy ? <LoaderCircle size={16} className="spin" /> : `重算 ${turn * 30}° 這個角度（已用 ${job?.angles[turn * 30] ?? 1} 次）`}</button>}
       {canAll && <label className="field-label" style={{ display: "block", marginTop: 12 }}>發佈給誰（管理者必選）<select value={target} onChange={(e) => setTarget(e.target.value)} style={{ display: "block", width: "100%", marginTop: 4, padding: 8, borderRadius: 10 }}><option value="">請選擇人物…</option>{targets.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
       <button className="generate" onClick={() => void publish()} disabled={Boolean(busy)}>{busy ? <><LoaderCircle size={19} className="spin" />{busy}…</> : "確認無誤，上線到 3D 辦公室"}</button>
@@ -427,13 +420,31 @@ export default function CharacterWorkshop({ token, departmentLabel, canAll = fal
 
     {stage === "done" && <div className="preview" style={{ marginTop: 14 }}>
       <div className="section-head"><div className="preview-title"><span className="step"><Check size={14} /></span><h2>{job?.publishedAs ? `已上線 · 預設中（${job.publishedAs}）` : "這套已完成"}</h2></div></div>
-      <p className="preview-bottom"><span>重新整理 3D 辦公室（約 1 分鐘內）就會看到新角色，首頁頭像框也會更新。要固定坐在某個位置，請到頁面下方「我的座位」；不選就在辦公室自由走動。</span></p>
+      <p className="preview-bottom"><span>重新整理 3D 辦公室（約 1 分鐘內）就會看到新角色，首頁頭像框也會更新。要固定坐在某個位置，請到「我的座位」分頁；不選就在辦公室自由走動。</span></p>
       <div className="job-actions">
         {job && !job.publishedAs && <button className="generate" style={{ width: "auto", padding: "12px 20px" }} onClick={() => void makeMyDefault()} disabled={Boolean(busy)}>{busy ? <LoaderCircle size={19} className="spin" /> : <Check size={17} />}<span>把這套設為預設角色</span></button>}
         {job?.publishedAs && <button className="open-btn" onClick={() => { try { window.parent.postMessage({ type: "emcOpenUniverse", name: job.publishedAs }, "*"); } catch { /* 外層不收就算了 */ } }}>去辦公室看看 →</button>}
         <button className="open-btn" onClick={() => onNew?.()}>＋ 再新增一套角色</button>
       </div>
     </div>}
+    </div><aside className="wk-aside" aria-label="製作說明">
+      <section className="preview wk-guide">
+        <h2 className="wk-card-title">接下來會發生什麼？</h2>
+        <p className="persona-hint">{canAll ? "確認每一步的結果，再為同仁發佈角色。" : "確認三視圖的對位結果，剩下的交給系統。"}</p>
+        <ol className="wk-guide-list">
+          <li><span><PanelsTopLeft size={18} /></span><div><b>三視圖，自動對位</b><p>先生成正面、右側、背面，系統對齊頭頂與腳底，可自行微調。</p></div></li>
+          <li><span><Box size={18} /></span><div><b>一次補齊其餘角度</b><p>確認三視圖後，補齊其他 8 個方向。不滿意的角度可單獨重算。</p></div></li>
+          <li><span><Check size={18} /></span><div><b>{canAll ? "確認上線" : "自動檢查並上線"}</b><p>{canAll ? "檢查各角度並指定發佈對象，確認上線後更新角色與頭像。" : "角度齊全後自動上線，同步更新角色與頭像，不需要再按確認。"}</p></div></li>
+          <li><span><DoorOpen size={18} /></span><div><b>進入 3D 辦公室</b><p>上線後繼續製作走路與跑步影格，完成後重新整理辦公室即可看到。</p><button type="button" className="open-btn" onClick={() => { try { window.parent.postMessage({ type: "emcOpenUniverse" }, "*"); } catch { /* 外層不收就算了 */ } }}>進入多元宇宙 <ArrowRight size={13} /></button></div></li>
+        </ol>
+        <button type="button" className="wk-seat-link" onClick={onSeat}><Armchair size={20} /><span><b>角色上線後，別忘了選座位</b><small>不選座位，也能在辦公室自由走動。</small></span><strong>我的座位 →</strong></button>
+      </section>
+    {(stage === "angles" || stage === "review" || stage === "done") && job && <Timeline stage={stage} ts={ts} busy={busy} elapsed={elapsed} viaApi={viaApi} notice={notice} auto={!canAll} />}
+    {(stage === "angles" || stage === "review" || stage === "done") && job && <details className="wk-seat"><summary>等待的時候，先選好你想坐的位置</summary>
+      <p className="persona-hint" style={{ margin: "0 0 10px" }}>上班時間你的角色會坐在這個位置；不選就在辦公室自由走動。點一下想坐的位置就設定好了，之後隨時可以到「我的座位」更改。</p>
+      <SeatPicker token={token} canAll={canAll} defaultName={publishName} />
+    </details>}
+    </aside></div>
   </section>;
 }
 
