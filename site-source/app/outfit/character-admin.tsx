@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 
 // 角色工坊管理（管理者與 Machi）：看所有人的製作單，開啟繼續編輯、改發佈給誰、取消上線、刪除。
+// D1 的 CURRENT_TIMESTAMP 是不帶時區的 UTC 字串，要換成台北時間顯示（MM-DD HH:mm）
+const taipeiTime = (value: string) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
 type Job = { id: string; target?: string; ownerName: string; status: string; prompt: string; startRuns: number; anglesDone: number; costUsd: number; updatedAt: string; publishedAs: string };
 const STATUS: Record<string, string> = { views3: "對位中", angles: "補角度／檢查中", published: "已完成" };
 
@@ -57,7 +60,7 @@ export default function CharacterAdmin({ token, onOpen, refreshKey, canAll = fal
       <div className="lib-thumb"><JobThumb id={job.id} token={token} /></div>
       <div className="lib-main"><div className="lib-title"><strong>{job.target || job.ownerName || "（未指定）"}</strong>
         {job.publishedAs && <span className="badge-status completed">✓ 預設中</span>}<span className="badge-status">{STATUS[job.status] || job.status}</span>{canAll && job.ownerName && job.target && job.ownerName !== job.target && <span className="badge-status">建立者 {job.ownerName}</span>}</div>
-        <small>角度 {job.anglesDone}/8 · 更新 {job.updatedAt.slice(5, 16)}{canAll ? ` · 費用 US$${job.costUsd.toFixed(2)}` : ""}</small></div>
+        <small>角度 {job.anglesDone}/8 · 更新 {taipeiTime(job.updatedAt)}{canAll ? ` · 費用 US$${job.costUsd.toFixed(2)}` : ""}</small></div>
       <div className="lib-actions">{busy === job.id ? <LoaderCircle size={16} className="spin" /> : <>
         <button onClick={() => onOpen(job.id)}>{canAll ? "開啟／編輯" : "查看"}</button>
         {job.status === "published" && !job.publishedAs && <button className="primary" onClick={() => void act(`${job.id}/default`, { method: "POST", body: JSON.stringify({}) }, `把這套設為${job.target || "你"}的預設角色？3D 辦公室與頭像會換成這套。`)}>設為預設</button>}
