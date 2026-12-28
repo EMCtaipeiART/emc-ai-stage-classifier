@@ -159,6 +159,8 @@ html:has(.studio[data-theme=dark]),html:has(.studio[data-theme=dark]) body{backg
 html:has(.studio.embed),html:has(.studio.embed) body{background:transparent!important}
 .studio.embed main{max-width:none;padding-left:5%;padding-right:5%}
 html:has(.studio.embed){overflow:hidden}
+/* 深色時要宣告 color-scheme，且和主站的 iframe 元素一致，否則瀏覽器會在透明底下墊一塊白色 */
+html:has(.studio[data-theme=dark]){color-scheme:dark}
 .studio.embed{min-height:0}
 
 /* 個人形象精靈（企劃／專案人員第一次建立角色） */
