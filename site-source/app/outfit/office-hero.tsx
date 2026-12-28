@@ -10,7 +10,7 @@ import { ArrowRight, DoorOpen, Play } from "lucide-react";
  */
 export const DESIGN_FIRST = ["Machi", "Anna", "Amber", "Leona", "Noise"];   // 設計部五位用的是遊戲內建圖集，本來就在辦公室裡
 const CINEMA_ORIGIN = "https://emc-art.com";
-const CINEMA_VERSION = "20261123";   // 3D 辦公室劇場有改動時一起加一，瀏覽器才不會抓到舊檔
+const CINEMA_VERSION = "20261228";   // 3D 辦公室劇場有改動時一起加一，瀏覽器才不會抓到舊檔
 
 export default function OfficeTheater({ characters, onCreate }: { characters: Record<string, number> | null; onCreate: () => void }) {
   // 內嵌在主站時請外層切到多元宇宙；單獨開這一頁時直接前往 3D 辦公室
