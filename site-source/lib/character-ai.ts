@@ -1,4 +1,5 @@
 import { IMAGE_MODEL_DEFAULT, IMAGE_PRICE_PER_MILLION, imageSizeFor } from "@/lib/outfit-spec";
+import { MODEL } from "@/lib/pricing";
 
 // 角色工坊的 OpenAI 呼叫：照片 → 角色描述（文字）→ 三視圖 → 其餘角度。
 // 風格參考用 3D 辦公室裡現有的人物圖集（12 個面向、2880×240），直接從正式網站讀，不另外內嵌。
@@ -35,7 +36,7 @@ export async function describePerson(apiKey: string, photo: Uint8Array, mime: st
   for (let i = 0; i < photo.length; i += 0x8000) binary += String.fromCharCode(...photo.subarray(i, i + 0x8000));
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "gpt-5-mini", instructions: DESCRIBE_INSTRUCTIONS, reasoning: { effort: "low" }, input: [{ role: "user", content: [{ type: "input_text", text: "Describe this person as a game character." }, { type: "input_image", image_url: `data:${mime};base64,${btoa(binary)}` }] }] }),
+    body: JSON.stringify({ model: MODEL, instructions: DESCRIBE_INSTRUCTIONS, reasoning: { effort: "low" }, input: [{ role: "user", content: [{ type: "input_text", text: "Describe this person as a game character." }, { type: "input_image", image_url: `data:${mime};base64,${btoa(binary)}` }] }] }),
     signal: AbortSignal.timeout(60_000),
   });
   const payload = await response.json().catch(() => ({})) as { output_text?: string; output?: Array<{ content?: Array<{ text?: string }> }>; error?: { message?: string } };

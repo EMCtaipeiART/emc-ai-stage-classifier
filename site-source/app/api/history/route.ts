@@ -1,13 +1,13 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { analysisHistory } from "@/db/schema";
-import { usageCostUsd } from "@/lib/pricing";
+import { LEGACY_MODEL, usageCostUsd } from "@/lib/pricing";
 
 type StoredMedia = { key: string; name: string; type: string; kind: "image" | "slides" };
 type StoredResult = { provider?: "gemini" | "openai"; model?: string; fallbackUsed?: boolean } & Record<string, unknown>;
 
 function rowCost(result: StoredResult, input: number, cached: number, output: number) {
-  return result.provider === "gemini" ? 0 : usageCostUsd({ input, cached, output });
+  return result.provider === "gemini" ? 0 : usageCostUsd({ input, cached, output }, result.model || LEGACY_MODEL);
 }
 
 export async function GET(request: Request) {
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
           total: row.usageTotal,
           costUsd: rowCost(result, row.usageInput, row.usageCached, row.usageOutput),
           provider: result.provider || "openai",
-          model: result.model || "gpt-5-mini",
+          model: result.model || LEGACY_MODEL,
           fallbackUsed: Boolean(result.fallbackUsed),
         },
         assets: media.map((item, index) => ({

@@ -1,4 +1,5 @@
 import { buildOutfitPrompt, buildRefitPrompt, IMAGE_MODEL_DEFAULT, IMAGE_PRICE_PER_MILLION, imageSizeFor } from "@/lib/outfit-spec";
+import { MODEL } from "@/lib/pricing";
 import { currentUser } from "@/lib/access";
 import { designApi, editorTokenOf, whoami } from "@/lib/coins-client";
 import { createDraft, getItem, setGeneration } from "@/lib/outfit-items";
@@ -53,7 +54,6 @@ function friendlyError(status: number, message: string) {
   return message || `OpenAI 回應異常（${status}）`;
 }
 
-const DESCRIBE_MODEL = "gpt-5-mini";
 const DESCRIBE_INSTRUCTIONS = `You look at photos of a person wearing an outfit and write a compact description of ONLY the clothing, for a game-art illustrator who will redraw the outfit as a flat cartoon.
 Rules: list every garment from top to bottom (outer layer, inner top, bottoms, shoes) and every accessory (bags, belts, jewelry, pins, trims). If the photo only shows part of the person (a half-length or upper-body photo), the bottoms and shoes are NOT visible: invent plausible matching ones that suit the style and colors of the visible clothing (for example plain dark straight trousers or a matching skirt, plus simple sneakers or leather shoes) and list them too, so the description always covers a COMPLETE outfit from top to shoes. Never leave out the bottoms or the shoes. For each give the garment type, the main colors (plain color words), the pattern or material in one or two simple words (for example "pink tweed with pearl trim", "navy wide-leg trousers", "leopard print"), and notable details (buttons, pockets, collar, zipper, chain strap). Describe the loose, boxy, oversized cartoon version of each garment, not a tailored real-life fit.
 Do NOT describe the person, face, hair, body shape, pose, background, lighting or the photo itself. Maximum 90 words, one line, English, comma-separated.`;
@@ -74,7 +74,7 @@ async function describeOutfit(apiKey: string, photos: File[], head = false, acce
   }
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: DESCRIBE_MODEL, instructions: accessory ? describeAccessoryInstructions(accessory) : head ? DESCRIBE_HEAD_INSTRUCTIONS : DESCRIBE_INSTRUCTIONS, reasoning: { effort: "low" }, input: [{ role: "user", content }] }),
+    body: JSON.stringify({ model: MODEL, instructions: accessory ? describeAccessoryInstructions(accessory) : head ? DESCRIBE_HEAD_INSTRUCTIONS : DESCRIBE_INSTRUCTIONS, reasoning: { effort: "low" }, input: [{ role: "user", content }] }),
     signal: AbortSignal.timeout(60_000),
   });
   const payload = await response.json().catch(() => ({})) as DescribePayload;

@@ -24,7 +24,7 @@ export async function POST(request: Request) {
 
   await ensureCharacterTables();
   const admin = canManageAll(who);
-  let id = jobId, charged = false;
+  let id = jobId, charged = false, usedFree = false;
   if (jobId) {
     const job = await ownJob(jobId, who);
     if (!job) return Response.json({ error: "找不到這張製作單。" }, { status: 404 });
@@ -40,6 +40,7 @@ export async function POST(request: Request) {
       charged = !reserve.exempt;
     } else {
       await env.DB!.prepare("INSERT OR IGNORE INTO character_first_free (account, job_id) VALUES (?, ?)").bind(who.account, id).run();
+      usedFree = true;
     }
     await env.DB!.prepare("INSERT INTO character_jobs (id, account, name, prompt, start_runs) VALUES (?, ?, ?, ?, 0)").bind(id, who.account, who.name, notes).run();
   }
@@ -55,6 +56,10 @@ export async function POST(request: Request) {
     } catch (cause) {
       await logGeneration({ userId: who.name || who.account, label: "三視圖", description: notes, described, seconds: secs(), jobId: id, error: cause instanceof Error ? cause.message : "生成失敗" });
       if (charged) { await designApi("coinRefund", { ref: id, reason: "人物生成未成功" }, true).catch(() => undefined); await env.DB!.prepare("DELETE FROM character_jobs WHERE id = ?").bind(id).run().catch(() => undefined); }   // 沒成功就把這次的 100 點退回
+      if (usedFree) {   // 沒成功就把第一次免費的資格還回去
+        await env.DB!.prepare("DELETE FROM character_first_free WHERE account = ? AND job_id = ?").bind(who.account, id).run().catch(() => undefined);
+        await env.DB!.prepare("DELETE FROM character_jobs WHERE id = ?").bind(id).run().catch(() => undefined);
+      }
       throw cause;
     }
     const { png, costUsd } = result;
