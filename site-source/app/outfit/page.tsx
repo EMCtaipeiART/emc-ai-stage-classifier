@@ -262,7 +262,7 @@ export default function OutfitPage() {
     setEmbed(/[#&]embed=1/.test(location.hash) || window.parent !== window);
     setTheme(fromHash || (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
     const onMessage = (event: MessageEvent) => {
-      if (!/^https:\/\/emctaipeiart\.github\.io$|^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(event.origin)) return;
+      if (!/^https:\/\/((www\.)?emc-art\.com|emctaipeiart\.github\.io)$|^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(event.origin)) return;
       const data = event.data as { type?: string; theme?: string } | null;
       if (data && data.type === "emcTheme" && (data.theme === "dark" || data.theme === "light")) setTheme(data.theme);
     };
