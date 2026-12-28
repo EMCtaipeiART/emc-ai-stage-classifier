@@ -251,19 +251,19 @@ export default function CharacterWorkshop({ token, departmentLabel, canAll = fal
     const next: Record<number, Canvas> = {}; AI_ANGLES.forEach((d, i) => { next[d] = cs[i]; });
     setAi(next); setStage("review");
   }
-  /** 等家裡電腦做完 8 角度：每 4 秒問一次進度；沒人接單（電腦沒開）回傳 expired，由呼叫端改走 API。 */
+  /** 等家裡電腦做完 8 角度：每 4 秒問一次進度；沒人接單（電腦沒開）回傳 expired，做失敗回傳 failed，兩者都由呼叫端改走 API。 */
   async function waitLocalGrid(jobId: string): Promise<"done" | "expired" | "failed"> {
     for (let i = 0; i < 400; i += 1) {
       const t = await fetchTask(jobId);
       const g = t?.grid;
       if (g?.status === "done") return "done";
       if (g?.status === "expired") return "expired";
-      if (g?.status === "failed") { setError(`這次生成沒有成功（${g.error || "未知原因"}），請按「重試」。`); return "failed"; }
+      if (g?.status === "failed") return "failed";
       await new Promise((r) => setTimeout(r, 4000));
     }
     return "failed";
   }
-  /** 其餘 8 個角度：家裡電腦在線就交給它（Codex，免 API）；沒開機、沒回應就退回原本的雲端 API 算圖。 */
+  /** 其餘 8 個角度：家裡電腦在線就交給它（Codex，免 API）；沒開機、沒回應或做失敗就退回原本的雲端 API 算圖。 */
   async function fillGrid(jobId = job?.id, force = false, forceApi = false) {
     if (!jobId) return;
     setError(""); setBusy("8 個角度生成中"); setFailed([]);
@@ -274,8 +274,7 @@ export default function CharacterWorkshop({ token, departmentLabel, canAll = fal
         const res = await postJson<{ local?: boolean }>("/api/character/" + jobId + "/grid", token, JSON.stringify({ quality, forceApi }), true);
         if (res.local) {
           const st = await waitLocalGrid(jobId);
-          if (st === "expired") { setNotice("已切換到備用方式生成，時間可能稍長一點。"); setBusy(""); await fillGrid(jobId, true, true); return; }
-          if (st !== "done") { setFailed([...AI_ANGLES]); return; }
+          if (st !== "done") { setNotice("已切換到備用方式生成，時間可能稍長一點。"); setBusy(""); await fillGrid(jobId, true, true); return; }
         }
       }
       await loadGrid(jobId);
