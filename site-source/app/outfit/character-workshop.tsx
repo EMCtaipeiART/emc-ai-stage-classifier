@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Armchair, ArrowRight, Box, Check, DoorOpen, LoaderCircle, PanelsTopLeft, Sparkles, Upload, X } from "lucide-react";
 import { normalizePhoto } from "@/lib/normalize-photo";
 import SeatPicker from "./seat-picker";
+import QuickView from "./quick/quick-view";
 import {
   ANGLES, SHEET_CELL, SHEET_FOOT, SHEET_HEIGHT, assembleFrames, avatarOf, bakeAtlas, clean, cutout, diagnose, loadImg, measure, noAdjust, placeCell, splitViews, splitGrid, toBlob,
   type Adjust, type Canvas, type Measure,
@@ -71,7 +72,7 @@ function Timeline({ stage, ts, busy, elapsed, viaApi, notice, auto }: { stage: s
   </div>;
 }
 
-type Props = { token: string; departmentLabel: string; canAll?: boolean; openId?: string; onPublished?: () => void; onNew?: () => void; onSeat: () => void };
+type Props = { token: string; departmentLabel: string; canAll?: boolean; openId?: string; onPublished?: () => void; onNew?: () => void; onSeat: () => void; simple?: boolean };   // simple＝小遊戲視窗裡的簡單版畫面（quick/quick-view.tsx），流程與資料完全相同
 // 管理者發佈時要指定「這套是給誰的」：名單由後端（後台資料庫「帳號設定」）提供
 
 async function postJson<T>(url: string, token: string, body: BodyInit, json = false): Promise<T> {
@@ -85,7 +86,7 @@ async function postJson<T>(url: string, token: string, body: BodyInit, json = fa
   return payload;
 }
 
-export default function CharacterWorkshop({ token, departmentLabel, canAll = false, openId = "", onPublished, onNew, onSeat }: Props) {
+export default function CharacterWorkshop({ token, departmentLabel, canAll = false, openId = "", onPublished, onNew, onSeat, simple = false }: Props) {
   const auth = useMemo(() => ({ "x-emc-editor-token": token }), [token]);
   const [job, setJob] = useState<JobInfo | null>(null);
   const [stage, setStage] = useState<"loading" | "upload" | "align" | "angles" | "review" | "done">("loading");
@@ -342,6 +343,12 @@ export default function CharacterWorkshop({ token, departmentLabel, canAll = fal
     autoRef.current = job.id; void publish();
   }, [stage, frames, job?.id, busy, publishName, canAll]);
 
+  // 簡單版沒有別的地方可以補救：名字還沒讀到就再讀一次，不要停在「正在完成」
+  useEffect(() => {
+    if (!simple || stage !== "review" || myName) return;
+    void fetch("/api/character", { headers: auth, cache: "no-store" }).then((r) => r.json() as Promise<{ name?: string }>).then((p) => { if (p.name) setMyName(p.name); else setError("找不到你的人物名字，請聯絡管理者。"); }).catch(() => setError("網路不穩，請再試一次。"));
+  }, [simple, stage, myName, auth]);
+
   async function makeMyDefault() {
     if (!job || busy) return; setError(""); setBusy("設定預設");
     try { const r = await postJson<{ name?: string }>(`/api/character/${job.id}/default`, token, JSON.stringify({ name: canAll ? (job.target || target) : undefined }), true); setJob({ ...job, publishedAs: r.name || job.target || "預設" }); onPublished?.(); }
@@ -350,6 +357,15 @@ export default function CharacterWorkshop({ token, departmentLabel, canAll = fal
   }
   const nudge = (i: number, patch: Partial<Adjust>) => setAdj((prev) => prev.map((a, k) => k === i ? { ...a, ...patch } : a));
   const names = ["正面", "側面（朝右）", "背面"];
+
+  if (simple) {
+    const grid = ts?.grid, gridPct = stage === "review" ? 97 : grid && !viaApi && grid.status !== "queued" ? Math.max(8, grid.pct ?? 0) : Math.min(94, elapsed / API_GRID_SEC * 100);
+    return <QuickView stage={stage} busy={busy} elapsed={elapsed} error={error} pct={gridPct} line={stage === "upload" ? pickLine(["看看照片裡的你…", "先畫正面…", "再畫側面和背面…", "把顏色補齊…"], elapsed / 1.2) : pickLine(GRID_LINES, gridPct)}
+      preview={preview} notes={notes} setNotes={setNotes} pickFile={(f) => { if (f.size > 30 * 1024 * 1024) { setError("照片太大了，請選 30 MB 以內的。"); return; } setError(""); setFile(f); }}
+      generate={() => void generate()} again={Boolean(job)} runsLeft={job ? Math.max(0, 3 - job.startRuns) : null} cells={cells.length ? cells : sheetCells} adj={adj} nudge={nudge} warnings={diagnosis && !diagnosis.ok ? diagnosis.warnings : []}
+      confirm={() => void confirmAlign()} redraw={() => { setError(""); setStage("upload"); }} backToDraft={job && views.length === 3 ? () => { setError(""); setStage("align"); } : null}
+      retry={() => void (stage === "review" ? publish() : fillGrid(undefined, !(job?.angles as Record<string, number> | undefined)?.["-1"]))} name={job?.publishedAs || myName} walking={ts?.walk?.status !== "done"} />;
+  }
 
   return <section className="wk">
     <div className="wk-heading"><div><h1>生成角色 <span className="onboarding-badge">新手引導</span></h1><p>{departmentLabel}同仁，依序完成以下步驟，讓你的角色正式上線。</p></div><small>第一個角色免費 · 其後每套 100 平台幣</small></div>
